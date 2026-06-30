@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tracker Arcos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Inter, sans-serif; background: #f7f8fa; color: #1a1a2e; min-height: 100vh; }
+
+  .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 24px 24px 20px; }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .header-label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #a0aec0; margin-bottom: 4px; }
+  .header-date { font-size: 20px; font-weight: 700; text-transform: capitalize; }
+  .saved-msg { font-size: 11px; color: #68d391; }
+
+  .stats { display: flex; gap: 12px; margin-top: 18px; }
+  .stat { background: rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 0; flex: 1; text-align: center; }
+  .stat-val { font-size: 22px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: #a0aec0; margin-top: 2px; }
+
+  .body { padding: 18px 20px; }
+
+  .regions { display: flex; gap: 8px; margin-bottom: 14px; }
+  .region-btn { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid #e2e8f0; background: white; cursor: pointer; font-size: 13px; font-weight: 700; color: #4a5568; transition: all .2s; }
+  .region-btn.active { border-color: #1a1a2e; background: #1a1a2e; color: white; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+  .filter-btn { padding: 6px 14px; border-radius: 20px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; background: #e2e8f0; color: #4a5568; transition: all .2s; }
+  .filter-btn.active { background: #1a1a2e; color: white; }
+
+  .add-btn { width: 100%; padding: 12px; border-radius: 12px; border: 2px dashed #cbd5e0; background: white; color: #4a5568; cursor: pointer; font-size: 14px; font-weight: 500; margin-bottom: 14px; transition: all .2s; }
+  .add-btn:hover { background: #ebf4ff; }
+
+  .form { background: white; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); display: none; }
+  .form.open { display: block; }
+  .form input, .form select, .form textarea { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13px; margin-bottom: 10px; outline: none; font-family: inherit; }
+  .form-row { display: flex; gap: 10px; }
+  .form-row input, .form-row select { flex: 1; }
+  .form textarea { resize: vertical; }
+  .save-btn { width: 100%; padding: 12px; border-radius: 10px; border: none; background: #1a1a2e; color: white; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+
+  .tasks { display: flex; flex-direction: column; gap: 10px; }
+  .task { background: white; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); border-left: 4px solid #cbd5e0; display: flex; gap: 12px; align-items: flex-start; }
+  .task.done { opacity: 0.55; }
+  .task input[type=checkbox] { margin-top: 3px; width: 16px; height: 16px; cursor: pointer; accent-color: #1a1a2e; flex-shrink: 0; }
+  .task-content { flex: 1; }
+  .task-title { font-weight: 600; font-size: 14px; }
+  .task.done .task-title { text-decoration: line-through; color: #a0aec0; }
+  .task-meta { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+  .task-date { font-size: 11px; font-weight: 500; }
+  .task-cat { font-size: 11px; background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1px 7px; color: #718096; }
+  .task-region { font-size: 11px; border-radius: 6px; padding: 1px 7px; font-weight: 600; }
+  .task-region.usa { background: #ebf8ff; color: #2b6cb0; }
+  .task-region.europa { background: #faf5ff; color: #6b46c1; }
+  .task-resp { font-size: 11px; background: #f0fff4; border: 1px solid #c6f6d5; border-radius: 6px; padding: 1px 7px; color: #2f855a; font-weight: 600; }
+  .task-prio { font-size: 11px; font-weight: 600; }
+  .task-notes { font-size: 12px; color: #718096; margin-top: 6px; }
+  .del-btn { background: none; border: none; cursor: pointer; color: #cbd5e0; font-size: 16px; padding: 2px; flex-shrink: 0; }
+  .del-btn:hover { color: #fc8181; }
+
+  .empty { text-align: center; padding: 40px 0; color: #a0aec0; font-size: 14px; }
+  .notice { font-size: 11px; color: #a0aec0; text-align: center; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="header-label">Arcos · Tracker de Tareas</div>
+      <div class="header-date" id="hdate"></div>
+    </div>
+    <div class="saved-msg" id="saved-msg" style="display:none">✓ Guardado</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-val" id="st-pending" style="color:#90cdf4">0</div><div class="stat-label">Pendientes</div></div>
+    <div class="stat"><div class="stat-val" id="st-today" style="color:#68d391">0</div><div class="stat-label">Hoy</div></div>
+    <div class="stat"><div class="stat-val" id="st-overdue" style="color:#fc8181">0</div><div class="stat-label">Vencidas</div></div>
+  </div>
+</div>
+
+<div class="body">
+
+  <div class="regions" id="region-tabs">
+    <button class="region-btn active" onclick="setRegion('todas')">Todas</button>
+    <button class="region-btn" onclick="setRegion('usa')">Arcos USA</button>
+    <button class="region-btn" onclick="setRegion('europa')">Arcos Europa</button>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('pendientes')">Pendientes</button>
+    <button class="filter-btn" onclick="setFilter('hoy')">Hoy</button>
+    <button class="filter-btn" onclick="setFilter('vencidas')">Vencidas</button>
+    <button class="filter-btn" onclick="setFilter('completadas')">Completadas</button>
+    <button class="filter-btn" onclick="setFilter('todas-tareas')">Todas</button>
+  </div>
+
+  <button class="add-btn" id="add-btn" onclick="toggleForm()">+ Nueva tarea</button>
+
+  <div class="form" id="form">
+    <input type="text" id="f-title" placeholder="Título de la tarea *" />
+    <div class="form-row">
+      <input type="date" id="f-date" />
+      <select id="f-prio">
+        <option value="alta">Alta</option>
+        <option value="media" selected>Media</option>
+        <option value="baja">Baja</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <select id="f-region">
+        <option value="usa">Arcos USA</option>
+        <option value="europa" selected>Arcos Europa</option>
+      </select>
+      <select id="f-resp">
+        <option value="Bea" selected>Bea</option>
+        <option value="Andrea">Andrea</option>
+        <option value="Sandra">Sandra</option>
+        <option value="Naomi">Naomi</option>
+        <option value="Otro">Otro</option>
+      </select>
+    </div>
+    <select id="f-cat">
+      <option>Catálogo</option>
+      <option>SEO / Listings</option>
+      <option>A+ Content</option>
+      <option>Support / Casos</option>
+      <option>Vendor Central</option>
+      <option>Brand Store</option>
+      <option>Otros</option>
+    </select>
+    <textarea id="f-notes" placeholder="Notas (opcional)" rows="2"></textarea>
+    <button class="save-btn" onclick="addTask()">Guardar tarea</button>
+  </div>
+
+  <div class="tasks" id="task-list"></div>
+
+  <div class="notice">Esta lista se guarda en el navegador de cada persona. Para que todo el equipo vea los mismos datos, comparte este archivo y pide que cada quien anote sus tareas, o alojadlo en un sitio compartido (Drive/SharePoint) en vez de abrirlo cada una por su cuenta.</div>
+</div>
+
+<script>
+const PRIOS = { alta: { label: "Alta", color: "#e53e3e" }, media: { label: "Media", color: "#d69e2e" }, baja: { label: "Baja", color: "#38a169" } };
+const REGIONS = { usa: "Arcos USA", europa: "Arcos Europa" };
+let tasks = JSON.parse(localStorage.getItem("arcos-tracker") || "[]");
+let filter = "pendientes";
+let region = "todas";
+let formOpen = false;
+
+function today() { return new Date().toISOString().slice(0, 10); }
+function isOverdue(t) { return !t.done && t.date && t.date < today(); }
+function isToday(t) { return !t.done && t.date === today(); }
+function fmtDate(d) { if (!d) return ""; const [y,m,day] = d.split("-"); return `${day}/${m}/${y}`; }
+
+function save() {
+  localStorage.setItem("arcos-tracker", JSON.stringify(tasks));
+  const msg = document.getElementById("saved-msg");
+  msg.style.display = "block";
+  setTimeout(() => msg.style.display = "none", 1500);
+}
+
+function render() {
+  const byRegion = region === "todas" ? tasks : tasks.filter(t => t.region === region);
+
+  // stats (respect region selection)
+  document.getElementById("st-pending").textContent = byRegion.filter(t => !t.done).length;
+  document.getElementById("st-today").textContent = byRegion.filter(t => isToday(t)).length;
+  document.getElementById("st-overdue").textContent = byRegion.filter(t => isOverdue(t)).length;
+
+  // region tabs
+  document.querySelectorAll(".region-btn").forEach(b => b.classList.remove("active"));
+  const regionIdx = region === "todas" ? 0 : region === "usa" ? 1 : 2;
+  document.querySelectorAll(".region-btn")[regionIdx].classList.add("active");
+
+  // filter buttons
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  const filterIdx = { "pendientes":0, "hoy":1, "vencidas":2, "completadas":3, "todas-tareas":4 }[filter];
+  document.querySelectorAll(".filter-btn")[filterIdx].classList.add("active");
+
+  // filter tasks
+  const visible = byRegion.filter(t => {
+    if (filter === "pendientes") return !t.done;
+    if (filter === "hoy") return isToday(t);
+    if (filter === "vencidas") return isOverdue(t);
+    if (filter === "completadas") return t.done;
+    return true;
+  }).sort((a,b) => (a.date||"9999").localeCompare(b.date||"9999"));
+
+  const list = document.getElementById("task-list");
+  if (visible.length === 0) {
+    list.innerHTML = `<div class="empty">${filter === "pendientes" ? "🎉 No hay tareas pendientes" : "No hay tareas en esta vista"}</div>`;
+    return;
+  }
+
+  list.innerHTML = visible.map(t => {
+    const ov = isOverdue(t), tod = isToday(t);
+    const borderColor = t.done ? "#cbd5e0" : ov ? "#fc8181" : tod ? "#68d391" : PRIOS[t.priority]?.color || "#ccc";
+    const dateStr = t.date ? `<span class="task-date" style="color:${ov?"#e53e3e":tod?"#38a169":"#718096"}">${ov?"⚠ ":tod?"📅 ":"🗓 "}${fmtDate(t.date)}</span>` : "";
+    const notes = t.notes ? `<div class="task-notes">${t.notes}</div>` : "";
+    return `<div class="task${t.done?" done":""}" style="border-left-color:${borderColor}">
+      <input type="checkbox" ${t.done?"checked":""} onchange="toggle(${t.id})">
+      <div class="task-content">
+        <div class="task-title">${t.title}</div>
+        <div class="task-meta">
+          ${dateStr}
+          <span class="task-region ${t.region}">${REGIONS[t.region]}</span>
+          <span class="task-resp">👤 ${t.resp}</span>
+          <span class="task-cat">${t.category}</span>
+          <span class="task-prio" style="color:${PRIOS[t.priority]?.color}">${PRIOS[t.priority]?.label}</span>
+        </div>
+        ${notes}
+      </div>
+      <button class="del-btn" onclick="del(${t.id})">✕</button>
+    </div>`;
+  }).join("");
+}
+
+function setFilter(f) { filter = f; render(); }
+function setRegion(r) { region = r; render(); }
+function toggleForm() {
+  formOpen = !formOpen;
+  document.getElementById("form").classList.toggle("open", formOpen);
+  document.getElementById("add-btn").textContent = formOpen ? "✕ Cancelar" : "+ Nueva tarea";
+}
+
+function addTask() {
+  const title = document.getElementById("f-title").value.trim();
+  if (!title) return;
+  tasks.unshift({
+    id: Date.now(),
+    title,
+    date: document.getElementById("f-date").value,
+    priority: document.getElementById("f-prio").value,
+    region: document.getElementById("f-region").value,
+    resp: document.getElementById("f-resp").value,
+    category: document.getElementById("f-cat").value,
+    notes: document.getElementById("f-notes").value,
+    done: false,
+    created: today()
+  });
+  save(); render();
+  document.getElementById("f-title").value = "";
+  document.getElementById("f-date").value = "";
+  document.getElementById("f-notes").value = "";
+  toggleForm();
+}
+
+function toggle(id) { tasks = tasks.map(t => t.id===id ? {...t, done:!t.done} : t); save(); render(); }
+function del(id) { tasks = tasks.filter(t => t.id!==id); save(); render(); }
+
+// Init
+document.getElementById("hdate").textContent = new Date().toLocaleDateString("es-ES", { weekday:"long", day:"numeric", month:"long" });
+
+// Seed initial tasks
+if (tasks.length === 0) {
+  tasks.push(
+    { id: Date.now(), title: "Optimizar títulos catálogo Europa (Top 25 referencias primero: España, Alemania, Francia, Italia)", date: "2026-07-27", priority: "alta", region: "europa", resp: "Bea", category: "Catálogo", notes: "Deadline duro por nueva política de Amazon. Cuidado especial con el alemán (revisión cercana del CEO).", done: false, created: today() },
+    { id: Date.now()+1, title: "Optimizar títulos catálogo USA (Top 25 referencias primero)", date: "2026-07-27", priority: "alta", region: "usa", resp: "Andrea", category: "Catálogo", notes: "Deadline duro por nueva política de Amazon.", done: false, created: today() }
+  );
+  save();
+}
+
+render();
+</script>
+</body>
+</html>
